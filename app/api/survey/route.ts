@@ -18,12 +18,12 @@ export async function POST(request: Request) {
     data = JSON.parse(raw);
   } catch { return reply("Please check your response and try again.", 400); }
   const submission = validateSurvey(data);
-  if (!submission || data.website !== "") return reply("Please answer all five ratings and check your response.", 400);
+  if (!submission || data.website !== "") return reply("Please answer all four ratings and check your response.", 400);
   if (!verifySurveyToken(submission.submissionId, data.token, secret)) return reply("Please wait a few seconds and try again, or refresh this page if it has been open since yesterday.", 400);
   try {
     const response = await fetch(url, {
       method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ ...submission, feedback: safeSpreadsheetText(submission.feedback), secret }),
+      body: JSON.stringify({ ...submission, highlight: safeSpreadsheetText(submission.highlight), feedback: safeSpreadsheetText(submission.feedback), secret }),
       cache: "no-store", signal: AbortSignal.timeout(25000),
     });
     const result = await response.json() as { ok?: boolean; submissionId?: string; limited?: boolean };

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { growthPriorities, surveyQuestions } from "@/lib/church-survey";
 import styles from "@/app/survey/survey.module.css";
 
-const storageKey = "dt-church-survey-2026";
+const storageKey = "dt-church-survey-2026-v2";
 export function ChurchSurveyForm() {
   const [ready, setReady] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -48,7 +48,7 @@ export function ChurchSurveyForm() {
     try {
       const response = await fetch("/api/survey", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ submissionId: id.current, token, website: form.get("website"), ratings: surveyQuestions.map((_, i) => Number(form.get(`rating-${i}`))), priorities: form.getAll("priorities"), feedback: form.get("feedback") }),
+        body: JSON.stringify({ submissionId: id.current, token, website: form.get("website"), ratings: surveyQuestions.map((_, i) => Number(form.get(`rating-${i}`))), priorities: form.getAll("priorities"), highlight: form.get("highlight"), feedback: form.get("feedback") }),
       });
       const result = await response.json();
       if (!response.ok || result.ok !== true || result.submissionId !== id.current) throw new Error(result.message || "We couldn't confirm your response was saved. Please try again.");
@@ -69,7 +69,7 @@ export function ChurchSurveyForm() {
       <legend className={styles.srOnly}>Your Spiritual Journey</legend>
       <p className={styles.sectionLabel}>Section 1</p>
       <h2>Your Spiritual Journey</h2>
-      <p className={styles.instructions}>Select the number that best describes your experience. All five ratings are required.</p>
+      <p className={styles.instructions}>Select the number that best describes your experience. All four ratings are required.</p>
       {surveyQuestions.map((item, i) => <fieldset key={item.question} className={styles.question}>
         <legend>{i + 1}. {item.question} <span className={styles.srOnly}>(required)</span></legend>
         <div className={styles.ratings}>{[1, 2, 3, 4, 5].map(n => <label key={n}>
@@ -84,10 +84,16 @@ export function ChurchSurveyForm() {
       <p className={styles.sectionLabel}>Section 2</p>
       <h2>Looking Ahead to 2027</h2>
       <fieldset className={styles.priorities}>
-        <legend>6. In what areas would you like our church to help you grow?</legend>
+        <legend>5. In what areas would you like our church to help you grow?</legend>
         <p className={styles.instructions}>Select all that apply.</p>
         <div className={styles.options}>{growthPriorities.map(option => <label key={option}><input type="checkbox" name="priorities" value={option} /><span>{option}</span></label>)}</div>
       </fieldset>
+      <div className={styles.feedback}>
+        <label htmlFor="survey-highlight">6. What is one highlight from this year—or one thing you are looking forward to next year?</label>
+        <p id="highlight-help" className={styles.instructions}>This could be a worship service, ministry event, fellowship, outreach effort, or other church experience that stood out to you.</p>
+        <textarea id="survey-highlight" name="highlight" rows={5} maxLength={2000} aria-describedby="highlight-help highlight-privacy" placeholder="Share a favorite moment or something you are excited about (optional)…" />
+        <p id="highlight-privacy" className={styles.instructions}>Optional · Up to 2,000 characters. Please leave out names and contact details to keep your response anonymous.</p>
+      </div>
       <div className={styles.feedback}>
         <label htmlFor="survey-feedback">7. What would you like your pastor to know as we prepare for 2027?</label>
         <p id="feedback-help" className={styles.instructions}>You may share a concern, suggestion, personal need, or something you would love to see our church do in the coming year.</p>

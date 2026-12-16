@@ -16,25 +16,25 @@ function setupSurvey() {
 function initializeSurveySheets_(book) {
   book.setSpreadsheetTimeZone("America/Chicago");
   const responses = book.getSheets()[0].setName("Survey Responses");
-  responses.appendRow(["Timestamp", "Relationship with God", "Bible confidence", "Church connection", "Serving connection", "Support and care", "Growth priorities", "Written feedback", "Submission ID"]);
+  responses.appendRow(["Timestamp", "Relationship with God", "Bible confidence", "Church connection", "Support and care", "Growth priorities", "Year highlight / anticipation", "Written feedback", "Submission ID"]);
   responses.hideColumns(9);
   const dashboard = book.insertSheet("Pastoral Dashboard");
   dashboard.getRange("A1:B1").setValues([["Growing Together · 2027 Planning", ""]]);
   dashboard.getRange("A3:B3").setValues([["Total responses", "=COUNTA('Survey Responses'!A2:A)"]]);
   dashboard.getRange("A5:B5").setValues([["Spiritual journey", "Average rating (1–5)"]]);
-  ["Relationship with God", "Bible confidence", "Church connection", "Serving connection", "Support and care"].forEach((label, i) => {
+  ["Relationship with God", "Bible confidence", "Church connection", "Support and care"].forEach((label, i) => {
     const col = String.fromCharCode(66 + i);
     dashboard.getRange(i + 6, 1, 1, 2).setValues([[label, `=IF(COUNT('Survey Responses'!${col}2:${col})=0,"",AVERAGE('Survey Responses'!${col}2:${col}))`]]);
   });
-  dashboard.getRange("B6:B10").setNumberFormat("0.00");
+  dashboard.getRange("B6:B9").setNumberFormat("0.00");
   dashboard.getRange("A13:B13").setValues([["Growth priority", "Members selecting"]]);
-  SURVEY_PRIORITIES.forEach((label, i) => dashboard.getRange(i + 14, 1, 1, 2).setValues([[label, `=COUNTIF('Survey Responses'!G2:G,"*"&A${i + 14}&"*")`]]));
+  SURVEY_PRIORITIES.forEach((label, i) => dashboard.getRange(i + 14, 1, 1, 2).setValues([[label, `=COUNTIF('Survey Responses'!F2:F,"*"&A${i + 14}&"*")`]]));
   dashboard.getRange("A23:B24").setValues([["Use alongside prayer, conversation, and ministry planning.", ""], ["Members may select multiple priorities. Blank averages mean no responses yet.", ""]]);
-  dashboard.insertChart(dashboard.newChart().asBarChart().addRange(dashboard.getRange("A5:B10")).setPosition(2, 4, 0, 0).setOption("title", "Spiritual journey · Average ratings").setOption("hAxis", { viewWindow: { min: 0, max: 5 } }).setOption("colors", ["#214d39"]).setOption("legend", { position: "none" }).build());
+  dashboard.insertChart(dashboard.newChart().asBarChart().addRange(dashboard.getRange("A5:B9")).setPosition(2, 4, 0, 0).setOption("title", "Spiritual journey · Average ratings").setOption("hAxis", { viewWindow: { min: 0, max: 5 } }).setOption("colors", ["#214d39"]).setOption("legend", { position: "none" }).build());
   dashboard.insertChart(dashboard.newChart().asBarChart().addRange(dashboard.getRange("A13:B20")).setPosition(20, 4, 0, 0).setOption("title", "Where our church family wants to grow").setOption("colors", ["#214d39"]).setOption("legend", { position: "none" }).build());
   const review = book.insertSheet("Pastoral Review");
-  review.appendRow(["Timestamp", "Written feedback", "Pastoral observations", "Identified needs", "Potential actions", "Submission ID"]);
-  review.hideColumns(6);
+  review.appendRow(["Timestamp", "Year highlight / anticipation", "Written feedback", "Pastoral observations", "Identified needs", "Potential actions", "Submission ID"]);
+  review.hideColumns(7);
   [responses, dashboard, review].forEach(sheet => {
     sheet.setFrozenRows(1);
     sheet.getDataRange().setFontFamily("Arial").setFontSize(11).setVerticalAlignment("top").setWrap(true);
@@ -43,7 +43,7 @@ function initializeSurveySheets_(book) {
     sheet.setColumnWidth(1, 180);
   });
   responses.setColumnWidths(2, 5, 150); responses.setColumnWidths(7, 2, 400);
-  review.setColumnWidth(2, 500); review.setColumnWidths(3, 3, 280);
+  review.setColumnWidths(2, 2, 420); review.setColumnWidths(4, 3, 280);
   dashboard.setColumnWidth(1, 370); dashboard.setColumnWidth(2, 180);
   [5, 13].forEach(row => dashboard.getRange(row, 1, 1, 2).setBackground("#e7ede5").setFontWeight("bold"));
   responses.getRange("A2:A").setNumberFormat("mmm d, yyyy h:mm AM/PM");
@@ -59,7 +59,7 @@ function doPost(event) {
     const props = PropertiesService.getScriptProperties();
     const secret = props.getProperty("CHURCH_SURVEY_WEBHOOK_SECRET");
     if (!secret || p.secret !== secret) return surveyJson_({ ok: false });
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.submissionId) || !Array.isArray(p.ratings) || p.ratings.length !== 5 || !p.ratings.every(n => Number.isInteger(n) && n >= 1 && n <= 5) || !Array.isArray(p.priorities) || p.priorities.length > 7 || new Set(p.priorities).size !== p.priorities.length || !p.priorities.every(s => SURVEY_PRIORITIES.includes(s)) || typeof p.feedback !== "string" || p.feedback.length > 5001) return surveyJson_({ ok: false });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.submissionId) || !Array.isArray(p.ratings) || p.ratings.length !== 4 || !p.ratings.every(n => Number.isInteger(n) && n >= 1 && n <= 5) || !Array.isArray(p.priorities) || p.priorities.length > 7 || new Set(p.priorities).size !== p.priorities.length || !p.priorities.every(s => SURVEY_PRIORITIES.includes(s)) || typeof p.highlight !== "string" || p.highlight.length > 2001 || typeof p.feedback !== "string" || p.feedback.length > 5001) return surveyJson_({ ok: false });
     lock.waitLock(10000);
     const book = SpreadsheetApp.openById(props.getProperty("SURVEY_SPREADSHEET_ID"));
     const sheet = book.getSheetByName("Survey Responses");
@@ -68,9 +68,9 @@ function doPost(event) {
     let timestamp;
     if (existing) {
       const saved = sheet.getRange(existing.getRow(), 1, 1, 9).getValues()[0];
-      if (JSON.stringify(saved.slice(1, 6)) !== JSON.stringify(p.ratings) || saved[6] !== p.priorities.join("; ") || saved[7] !== surveySafeText_(p.feedback).replace(/^'/, "")) {
+      if (JSON.stringify(saved.slice(1, 5)) !== JSON.stringify(p.ratings) || saved[5] !== p.priorities.join("; ") || saved[6] !== surveySafeText_(p.highlight).replace(/^'/, "") || saved[7] !== surveySafeText_(p.feedback).replace(/^'/, "")) {
         // Apps Script may retain or strip the apostrophe used to escape formulas.
-        if (JSON.stringify(saved.slice(1, 6)) !== JSON.stringify(p.ratings) || saved[6] !== p.priorities.join("; ") || (saved[7] !== p.feedback && saved[7] !== p.feedback.replace(/^'/, ""))) return surveyJson_({ ok: false });
+        if (JSON.stringify(saved.slice(1, 5)) !== JSON.stringify(p.ratings) || saved[5] !== p.priorities.join("; ") || (saved[6] !== p.highlight && saved[6] !== p.highlight.replace(/^'/, "")) || (saved[7] !== p.feedback && saved[7] !== p.feedback.replace(/^'/, ""))) return surveyJson_({ ok: false });
       }
       timestamp = saved[0];
     } else {
@@ -80,11 +80,11 @@ function doPost(event) {
       if (count >= 60) return surveyJson_({ ok: false, limited: true });
       cache.put(minute, String(count + 1), 120);
       timestamp = new Date();
-      sheet.appendRow([timestamp].concat(p.ratings, [p.priorities.join("; "), surveySafeText_(p.feedback), p.submissionId]));
+      sheet.appendRow([timestamp].concat(p.ratings, [p.priorities.join("; "), surveySafeText_(p.highlight), surveySafeText_(p.feedback), p.submissionId]));
       SpreadsheetApp.flush();
     }
     // Repair a partial write on retry without moving pastoral notes between rows.
-    if (p.feedback && !review.getRange("F:F").createTextFinder(p.submissionId).matchEntireCell(true).findNext()) review.appendRow([timestamp, surveySafeText_(p.feedback), "", "", "", p.submissionId]);
+    if ((p.highlight || p.feedback) && !review.getRange("G:G").createTextFinder(p.submissionId).matchEntireCell(true).findNext()) review.appendRow([timestamp, surveySafeText_(p.highlight), surveySafeText_(p.feedback), "", "", "", p.submissionId]);
     SpreadsheetApp.flush();
     return surveyJson_({ ok: true, submissionId: p.submissionId });
   } catch (error) {
